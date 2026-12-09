@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Cache_Memory_Simulator.vcxproj" Id="f91dbfd2-f1d2-48b8-8fd7-0a9a1a227b27" />
+</Solution>
