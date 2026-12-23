@@ -25,6 +25,10 @@ curOffset   DWORD 0
 curHit      BYTE  0
 
 ; --- Person 1 Data ---
+msgSelectSize  BYTE "Select cache size (4, 8, or 16 lines): ", 0
+msgBadSize     BYTE "Invalid cache size. Please enter 4, 8, or 16.", 0
+msgSizeUpdated BYTE "Cache size set to ", 0
+msgLinesSuffix BYTE " lines.", 0
 
 ; --- Person 2 Data ---
 
@@ -36,7 +40,50 @@ msgSkeleton BYTE "Cache Simulator skeleton ready.", 0
 ; Person 1 Procedures: Cache Logic
 ; ==========================================================
 
-SelectCacheSize PROC
+SelectCacheSize PROC USES eax edx
+scs_prompt:
+    mov  edx, OFFSET msgSelectSize
+    call WriteString
+    call ReadDec
+    jc   scs_invalid
+
+    cmp  eax, 4
+    je   scs_set_4
+    cmp  eax, 8
+    je   scs_set_8
+    cmp  eax, 16
+    je   scs_set_16
+    jmp  scs_invalid
+
+scs_set_4:
+    mov  lineCount, 4
+    mov  indexBits, 2
+    jmp  scs_done
+
+scs_set_8:
+    mov  lineCount, 8
+    mov  indexBits, 3
+    jmp  scs_done
+
+scs_set_16:
+    mov  lineCount, 16
+    mov  indexBits, 4
+    jmp  scs_done
+
+scs_invalid:
+    mov  edx, OFFSET msgBadSize
+    call WriteString
+    call Crlf
+    jmp  scs_prompt
+
+scs_done:
+    mov  edx, OFFSET msgSizeUpdated
+    call WriteString
+    mov  eax, lineCount
+    call WriteDec
+    mov  edx, OFFSET msgLinesSuffix
+    call WriteString
+    call Crlf
     ret
 SelectCacheSize ENDP
 
