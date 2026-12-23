@@ -35,7 +35,24 @@ seqTrace       DWORD 0, 1, 2, 3, 4, 5, 6, 7
 SEQ_TRACE_LEN  EQU   LENGTHOF seqTrace
 confTrace      DWORD 0, 16, 0, 16
 CONF_TRACE_LEN EQU   LENGTHOF confTrace
+FILE_NAME_SIZE EQU 260
+FILE_BUF_SIZE  EQU 4096
 
+fileName       BYTE  FILE_NAME_SIZE DUP(0)
+fileBuf        BYTE  FILE_BUF_SIZE DUP(0)
+fileHandle     DWORD 0
+bytesRead      DWORD 0
+
+msgEnterFile   BYTE "Enter trace file path: ", 0
+msgEmptyName   BYTE "Error: File name cannot be empty.", 0
+msgOpenError   BYTE "Error: Could not open file.", 0
+msgReadError   BYTE "Error: Could not read file.", 0
+msgEmptyFile   BYTE "Error: Trace file is empty or contains no addresses.", 0
+msgBadChar     BYTE "Error: Invalid character found in trace file.", 0
+msgOverflow    BYTE "Error: Address exceeds 32-bit unsigned range (4294967295).", 0
+msgTooMany     BYTE "Error: Trace file exceeds maximum of 100 addresses.", 0
+msgLoadedPre   BYTE "Loaded ", 0
+msgLoadedPost  BYTE " address(es) from file.", 0
 ; --- Person 3 Data ---
 msgSkeleton BYTE "Cache Simulator skeleton ready.", 0
 
@@ -134,11 +151,201 @@ lbt_done:
     ret
 LoadBuiltInTrace ENDP
 
-LoadTraceFile PROC
+LoadTraceFile PROC USES eax ecx edx
+    mov  traceCount, 0
+
+    mov  edx, OFFSET msgEnterFile
+    call WriteString
+    mov  edx, OFFSET fileName
+    mov  ecx, SIZEOF fileName
+    call ReadString
+    cmp  eax, 0
+    je   ltf_empty_name
+
+    mov  edx, OFFSET fileName
+    call OpenInputFile
+    mov  fileHandle, eax
+    cmp  eax, INVALID_HANDLE_VALUE
+    je   ltf_open_err
+
+    mov  eax, fileHandle
+    mov  edx, OFFSET fileBuf
+    mov  ecx, FILE_BUF_SIZE
+    call ReadFromFile
+    mov  bytesRead, eax
+    mov  eax, fileHandle
+    call CloseFile
+    jc   ltf_read_err
+
+    cmp  bytesRead, 0
+    je   ltf_empty_file
+
+    call ParseTrace                ; CF=0 on success, CF=1 on error
+    jc   ltf_done
+
+    mov  edx, OFFSET msgLoadedPre
+    call WriteString
+    mov  eax, traceCount
+    call WriteDec
+    mov  edx, OFFSET msgLoadedPost
+    call WriteString
+    call Crlf
+    clc
+    jmp  ltf_done
+
+ltf_empty_name:
+    mov  edx, OFFSET msgEmptyName
+    call WriteString
+    call Crlf
+    stc
+    jmp  ltf_done
+
+ltf_open_err:
+    mov  edx, OFFSET msgOpenError
+    call WriteString
+    call Crlf
+    stc
+    jmp  ltf_done
+
+ltf_read_err:
+    mov  edx, OFFSET msgReadError
+    call WriteString
+    call Crlf
+    stc
+    jmp  ltf_done
+
+ltf_empty_file:
+    mov  edx, OFFSET msgEmptyFile
+    call WriteString
+    call Crlf
+    stc
+
+ltf_done:
     ret
 LoadTraceFile ENDP
 
-ParseTrace PROC
+ParseTrace PROC USES eax ebx ecx edx esi edi
+    mov  traceCount, 0
+    mov  ecx, bytesRead
+    cmp  ecx, 0
+    je   pt_empty
+
+    mov  esi, OFFSET fileBuf
+    mov  edi, OFFSET trace
+
+pt_skip_ws:
+    cmp  ecx, 0
+    je   pt_finish
+    movzx ebx, BYTE PTR [esi]
+    cmp  bl, ' '
+    je   pt_ws_next
+    cmp  bl, 9                     ; tab
+    je   pt_ws_next
+    cmp  bl, 13                    ; CR
+    je   pt_ws_next
+    cmp  bl, 10                    ; LF
+    je   pt_ws_next
+    jmp  pt_start_num
+
+pt_ws_next:
+    inc  esi
+    dec  ecx
+    jmp  pt_skip_ws
+
+pt_start_num:
+    cmp  bl, '0'
+    jb   pt_bad_char
+    cmp  bl, '9'
+    ja   pt_bad_char
+    mov  eax, 0
+
+pt_digit_loop:
+    cmp  ecx, 0
+    je   pt_store_num              ; EOF without trailing newline is valid
+    movzx ebx, BYTE PTR [esi]
+    cmp  bl, '0'
+    jb   pt_after_digits
+    cmp  bl, '9'
+    ja   pt_after_digits
+
+    sub  ebx, '0'                  ; digit (0..9)
+    cmp  eax, 429496729            ; max uint32 = 429496729 * 10 + 5
+    ja   pt_overflow
+    jb   pt_safe_mul
+    cmp  ebx, 5
+    ja   pt_overflow
+pt_safe_mul:
+    mov  edx, 10
+    mul  edx
+    add  eax, ebx
+
+    inc  esi
+    dec  ecx
+    jmp  pt_digit_loop
+
+pt_after_digits:
+    cmp  ecx, 0
+    je   pt_store_num
+    movzx ebx, BYTE PTR [esi]
+    cmp  bl, ' '
+    je   pt_trail_next
+    cmp  bl, 9                     ; tab
+    je   pt_trail_next
+    cmp  bl, 13                    ; CR
+    je   pt_store_num
+    cmp  bl, 10                    ; LF
+    je   pt_store_num
+    jmp  pt_bad_char
+
+pt_trail_next:
+    inc  esi
+    dec  ecx
+    jmp  pt_after_digits
+
+pt_store_num:
+    cmp  traceCount, MAX_TRACE
+    jae  pt_too_many
+    mov  [edi], eax
+    add  edi, TYPE DWORD
+    inc  traceCount
+    jmp  pt_skip_ws
+
+pt_finish:
+    cmp  traceCount, 0
+    je   pt_empty
+    clc
+    ret
+
+pt_empty:
+    mov  traceCount, 0
+    mov  edx, OFFSET msgEmptyFile
+    call WriteString
+    call Crlf
+    stc
+    ret
+
+pt_bad_char:
+    mov  traceCount, 0
+    mov  edx, OFFSET msgBadChar
+    call WriteString
+    call Crlf
+    stc
+    ret
+
+pt_overflow:
+    mov  traceCount, 0
+    mov  edx, OFFSET msgOverflow
+    call WriteString
+    call Crlf
+    stc
+    ret
+
+pt_too_many:
+    mov  traceCount, 0
+    mov  edx, OFFSET msgTooMany
+    call WriteString
+    call Crlf
+    stc
     ret
 ParseTrace ENDP
 
