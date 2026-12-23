@@ -31,6 +31,10 @@ msgSizeUpdated BYTE "Cache size set to ", 0
 msgLinesSuffix BYTE " lines.", 0
 
 ; --- Person 2 Data ---
+seqTrace       DWORD 0, 1, 2, 3, 4, 5, 6, 7
+SEQ_TRACE_LEN  EQU   LENGTHOF seqTrace
+confTrace      DWORD 0, 16, 0, 16
+CONF_TRACE_LEN EQU   LENGTHOF confTrace
 
 ; --- Person 3 Data ---
 msgSkeleton BYTE "Cache Simulator skeleton ready.", 0
@@ -116,7 +120,34 @@ ProcessAddress ENDP
 ; Person 2 Procedures: Traces and Files
 ; ==========================================================
 
-LoadBuiltInTrace PROC
+LoadBuiltInTrace PROC USES eax ecx esi edi
+    cmp  eax, 1
+    je   lbt_seq
+    cmp  eax, 2
+    je   lbt_conf
+    mov  traceCount, 0
+    jmp  lbt_done
+
+lbt_seq:
+    mov  esi, OFFSET seqTrace
+    mov  ecx, SEQ_TRACE_LEN
+    jmp  lbt_copy
+
+lbt_conf:
+    mov  esi, OFFSET confTrace
+    mov  ecx, CONF_TRACE_LEN
+
+lbt_copy:
+    mov  traceCount, ecx
+    mov  edi, OFFSET trace
+lbt_loop:
+    mov  eax, [esi]
+    mov  [edi], eax
+    add  esi, TYPE DWORD
+    add  edi, TYPE DWORD
+    loop lbt_loop
+
+lbt_done:
     ret
 LoadBuiltInTrace ENDP
 
