@@ -87,7 +87,24 @@ scs_done:
     ret
 SelectCacheSize ENDP
 
-InitializeCache PROC
+InitializeCache PROC USES eax ecx
+    mov  ecx, MAX_LINES            ; clear all 16 slots so no stale state remains
+    mov  eax, 0
+ic_loop:
+    mov  cacheValid[eax], 0
+    mov  cacheTags[eax*4], 0
+    mov  cacheBlocks[eax*4], 0
+    inc  eax
+    loop ic_loop
+
+    mov  hitCount, 0
+    mov  missCount, 0
+    mov  accessCount, 0
+    mov  curBlock, 0
+    mov  curIndex, 0
+    mov  curTag, 0
+    mov  curOffset, 0
+    mov  curHit, 0
     ret
 InitializeCache ENDP
 
@@ -136,8 +153,13 @@ DisplayStatistics PROC
 DisplayStatistics ENDP
 
 main PROC
-    mov  edx, OFFSET msgSkeleton
-    call WriteString
+    call SelectCacheSize
+
+    mov  eax, lineCount
+    call WriteDec
+    call Crlf
+    mov  eax, indexBits
+    call WriteDec
     call Crlf
     exit
 main ENDP
