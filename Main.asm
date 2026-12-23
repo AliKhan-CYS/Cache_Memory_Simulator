@@ -53,6 +53,7 @@ msgOverflow    BYTE "Error: Address exceeds 32-bit unsigned range (4294967295)."
 msgTooMany     BYTE "Error: Trace file exceeds maximum of 100 addresses.", 0
 msgLoadedPre   BYTE "Loaded ", 0
 msgLoadedPost  BYTE " address(es) from file.", 0
+msgSimStart    BYTE "--- Starting Cache Simulation ---", 0
 ; --- Person 3 Data ---
 msgSkeleton BYTE "Cache Simulator skeleton ready.", 0
 
@@ -349,7 +350,27 @@ pt_too_many:
     ret
 ParseTrace ENDP
 
-RunTrace PROC
+RunTrace PROC USES eax ecx edx esi
+    call InitializeCache
+    mov  ecx, traceCount
+    cmp  ecx, 0
+    je   rt_done
+
+    mov  edx, OFFSET msgSimStart
+    call WriteString
+    call Crlf
+
+    mov  esi, OFFSET trace
+rt_loop:
+    mov  eax, [esi]
+    call ProcessAddress            ; preserves EAX for DisplayAccessResult
+    call DisplayAccessResult
+    call DisplayCacheTable
+    add  esi, TYPE DWORD
+    loop rt_loop
+
+rt_done:
+    call DisplayStatistics
     ret
 RunTrace ENDP
 
