@@ -65,7 +65,7 @@ msgCurSize      BYTE "  Current Cache Size: ", 0
 msgCurSizeEnd   BYTE " lines (4-byte blocks)", 0
 msgMenuLine     BYTE "----------------------------------------------", 0
 msgOpt1         BYTE "  1. Run Sequential Built-in Trace (0..7)", 0
-msgOpt2         BYTE "  2. Run Conflict Built-in Trace (0, 16, 0, 16)", 0
+msgOpt2         BYTE "  2. Run Conflict Built-in Trace (0, lines*4)", 0
 msgOpt3         BYTE "  3. Load and Run External Trace File", 0
 msgOpt4         BYTE "  4. Change Cache Size (4, 8, or 16 lines)", 0
 msgOpt5         BYTE "  5. View Instructions", 0
@@ -93,6 +93,7 @@ msgMiss         BYTE "MISS", 0
 msgTblHeader    BYTE "Line", 9, "Valid", 9, "Tag", 9, "Block", 0
 msgTblRule      BYTE "----", 9, "-----", 9, "---", 9, "-----", 0
 msgTab          BYTE 9, 0
+msgDash         BYTE "-", 0
 
 msgStatsHdr     BYTE "======== Cache Statistics ========", 0
 msgStatAccess   BYTE "Total Accesses : ", 0
@@ -306,6 +307,10 @@ lbt_seq:
     jmp  lbt_copy
 
 lbt_conf:
+    mov  eax, lineCount
+    shl  eax, 2                    ; lines * 4 bytes maps to the same index as 0
+    mov  confTrace[4], eax
+    mov  confTrace[12], eax
     mov  esi, OFFSET confTrace
     mov  ecx, CONF_TRACE_LEN
 
@@ -335,6 +340,13 @@ LoadTraceFile PROC USES eax ecx edx
     je   ltf_empty_name
 
     mov  edx, OFFSET fileName
+    cmp  fileName, '"'
+    jne  ltf_open
+    cmp  fileName[eax-1], '"'
+    jne  ltf_open
+    mov  fileName[eax-1], 0
+    inc  edx
+ltf_open:
     call OpenInputFile
     mov  fileHandle, eax
     cmp  eax, INVALID_HANDLE_VALUE
@@ -416,6 +428,17 @@ ParseTrace PROC USES eax ebx ecx edx esi edi
 
     mov  esi, OFFSET fileBuf
     mov  edi, OFFSET trace
+
+    cmp  ecx, 3
+    jb   pt_skip_ws
+    cmp  fileBuf[0], 0EFh
+    jne  pt_skip_ws
+    cmp  fileBuf[1], 0BBh
+    jne  pt_skip_ws
+    cmp  fileBuf[2], 0BFh
+    jne  pt_skip_ws
+    add  esi, 3
+    sub  ecx, 3
 
 pt_skip_ws:
     cmp  ecx, 0
@@ -555,6 +578,8 @@ rt_loop:
     call ProcessAddress            ; preserves EAX for DisplayAccessResult
     call DisplayAccessResult
     call DisplayCacheTable
+    call WaitMsg                   ; pause so each hit/miss can be explained
+    call Crlf
     add  esi, TYPE DWORD
     loop rt_loop
 
@@ -677,6 +702,9 @@ dct_loop:
     mov  edx, OFFSET msgTab
     call WriteString
 
+    cmp  cacheValid[esi], 0
+    je   dct_empty
+
     mov  eax, cacheTags[esi*4]
     call WriteDec
     mov  edx, OFFSET msgTab
@@ -684,8 +712,18 @@ dct_loop:
 
     mov  eax, cacheBlocks[esi*4]
     call WriteDec
-    call Crlf
+    jmp  dct_next
 
+dct_empty:
+    mov  edx, OFFSET msgDash
+    call WriteString
+    mov  edx, OFFSET msgTab
+    call WriteString
+    mov  edx, OFFSET msgDash
+    call WriteString
+
+dct_next:
+    call Crlf
     inc  esi
     loop dct_loop
 
