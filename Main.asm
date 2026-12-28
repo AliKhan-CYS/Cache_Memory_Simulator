@@ -57,6 +57,7 @@ msgLoadedPost   BYTE " address(es) from file.", 0
 msgSimStart     BYTE "--- Starting Cache Simulation ---", 0
 msgFileTooLarge BYTE "Error: Trace file exceeds 4096-byte buffer limit.", 0
 msgEmptyTrace   BYTE "No addresses loaded to simulate.", 0
+quietMode       BYTE 0             ; 0 = step-by-step demo, 1 = summary only
 
 ; --- Person 3 Data ---
 msgTitleLine    BYTE "==============================================", 0
@@ -69,9 +70,10 @@ msgOpt2         BYTE "  2. Run Conflict Built-in Trace (0, lines*4)", 0
 msgOpt3         BYTE "  3. Load and Run External Trace File", 0
 msgOpt4         BYTE "  4. Change Cache Size (4, 8, or 16 lines)", 0
 msgOpt5         BYTE "  5. View Instructions", 0
-msgOpt6         BYTE "  6. Exit", 0
-msgChoice       BYTE "  Enter choice (1-6): ", 0
-msgBadChoice    BYTE "Invalid choice. Please enter a number from 1 to 6.", 0
+msgOpt6         BYTE "  6. Run Test Files (tests\ folder)", 0
+msgOpt7         BYTE "  7. Exit", 0
+msgChoice       BYTE "  Enter choice (1-7): ", 0
+msgBadChoice    BYTE "Invalid choice. Please enter a number from 1 to 7.", 0
 msgGoodbye      BYTE "Exiting Cache Performance Analyzer. Goodbye!", 0
 msgInstr        BYTE "Instructions:", 0Dh, 0Ah
                 BYTE "1. Direct-mapped cache with fixed 4-byte blocks.", 0Dh, 0Ah
@@ -79,7 +81,8 @@ msgInstr        BYTE "Instructions:", 0Dh, 0Ah
                 BYTE "3. Built-in traces test sequential hits and conflict misses.", 0Dh, 0Ah
                 BYTE "4. External files: one unsigned 32-bit decimal address per line", 0Dh, 0Ah
                 BYTE "   (0 to 4294967295, max 100 addresses, blank lines allowed).", 0Dh, 0Ah
-                BYTE "5. Address breakdown: offset=addr&3, block=addr>>2,", 0Dh, 0Ah
+                BYTE "5. Option 6 runs verified test files in tests\ and explains each.", 0Dh, 0Ah
+                BYTE "6. Address breakdown: offset=addr&3, block=addr>>2,", 0Dh, 0Ah
                 BYTE "   index=block&(lines-1), tag=block>>indexBits.", 0
 
 msgResAddr      BYTE "Addr=", 0
@@ -103,6 +106,60 @@ msgStatRatio    BYTE "Hit Ratio      : ", 0
 msgPercent      BYTE "%", 0
 msgStatsRule    BYTE "==================================", 0
 menuBuf         BYTE 64 DUP(0)
+
+; --- Test Files Suite Strings (Option 6) ---
+msgTfTitle      BYTE "  Test Files Suite (tests\ folder)", 0
+msgTfMenu1      BYTE "  1. sequential.txt       - Spatial locality (0..7)", 0
+msgTfMenu2      BYTE "  2. conflict.txt         - Static conflict trace (0,16,0,16)", 0
+msgTfMenu3      BYTE "  3. boundary_u32.txt     - Max uint32 (4294967295) & block hit", 0
+msgTfMenu4      BYTE "  4. no_final_newline.txt - EOF without trailing CR/LF (0,4,0)", 0
+msgTfMenu5      BYTE "  5. empty.txt            - 0-byte empty file rejection", 0
+msgTfMenu6      BYTE "  6. invalid_letters.txt  - Non-digit char '12a' rejection", 0
+msgTfMenu7      BYTE "  7. overflow_u32.txt     - 4294967296 overflow rejection", 0
+msgTfMenu8      BYTE "  8. too_many_101.txt     - 101 addresses (>100) rejection", 0
+msgTfMenu9      BYTE "  9. Run ALL 8 Test Files (compact summary)", 0
+msgTfMenu0      BYTE "  0. Back to Main Menu", 0
+msgTfChoice     BYTE "  Enter test choice (0-9): ", 0
+msgTfBad        BYTE "Invalid choice. Please enter a number from 0 to 9.", 0
+msgTfRunHdr     BYTE "=== Test File: ", 0
+msgTfRunEnd     BYTE " ===", 0
+msgTfWhat       BYTE "Tests    : ", 0
+msgTfExpect     BYTE "Expected : ", 0
+msgTfAllDone    BYTE "Finished running all 8 test files.", 0
+
+tfPath1 BYTE "tests\sequential.txt", 0
+tfPath2 BYTE "tests\conflict.txt", 0
+tfPath3 BYTE "tests\boundary_u32.txt", 0
+tfPath4 BYTE "tests\no_final_newline.txt", 0
+tfPath5 BYTE "tests\empty.txt", 0
+tfPath6 BYTE "tests\invalid_letters.txt", 0
+tfPath7 BYTE "tests\overflow_u32.txt", 0
+tfPath8 BYTE "tests\too_many_101.txt", 0
+
+tfDesc1 BYTE "Spatial locality across two 4-byte blocks (0..7).", 0
+tfDesc2 BYTE "Static 0,16,0,16 trace (conflicts at 4L, fits at 8/16L).", 0
+tfDesc3 BYTE "Unsigned 32-bit max (4294967295) & same-block hit.", 0
+tfDesc4 BYTE "Valid addresses with no final newline at EOF (0,4,0).", 0
+tfDesc5 BYTE "0-byte file must be rejected cleanly with no crash.", 0
+tfDesc6 BYTE "Mixed non-digit token '12a' must be rejected.", 0
+tfDesc7 BYTE "Value 4294967296 (2^32) exceeds uint32 range.", 0
+tfDesc8 BYTE "101 addresses (0..100) exceeds MAX_TRACE (100).", 0
+
+tfExp1  BYTE "8 acc, 6 hits, 2 misses (75%) at 4/8/16 lines.", 0
+tfExp2  BYTE "4L: 0 hits/4 misses (0%) | 8L/16L: 2 hits/2 misses (50%).", 0
+tfExp3  BYTE "4L: 2H/2M (50%); max->B=1073741823,I=3,T=268435455,O=3.", 0
+tfExp4  BYTE "3 acc, 1 hit, 2 misses (33%, integer truncated).", 0
+tfExp5  BYTE "Error: Trace file is empty or contains no addresses.", 0
+tfExp6  BYTE "Error: Invalid character found in trace file.", 0
+tfExp7  BYTE "Error: Address exceeds 32-bit unsigned range (4294967295).", 0
+tfExp8  BYTE "Error: Trace file exceeds maximum of 100 addresses.", 0
+
+tfPaths DWORD OFFSET tfPath1, OFFSET tfPath2, OFFSET tfPath3, OFFSET tfPath4
+        DWORD OFFSET tfPath5, OFFSET tfPath6, OFFSET tfPath7, OFFSET tfPath8
+tfDescs DWORD OFFSET tfDesc1, OFFSET tfDesc2, OFFSET tfDesc3, OFFSET tfDesc4
+        DWORD OFFSET tfDesc5, OFFSET tfDesc6, OFFSET tfDesc7, OFFSET tfDesc8
+tfExps  DWORD OFFSET tfExp1,  OFFSET tfExp2,  OFFSET tfExp3,  OFFSET tfExp4
+        DWORD OFFSET tfExp5,  OFFSET tfExp6,  OFFSET tfExp7,  OFFSET tfExp8
 
 .code
 ; ==========================================================
@@ -328,6 +385,75 @@ lbt_done:
     ret
 LoadBuiltInTrace ENDP
 
+LoadFileFromPath PROC USES eax ecx edx
+    mov  traceCount, 0
+
+    call OpenInputFile
+    mov  fileHandle, eax
+    cmp  eax, INVALID_HANDLE_VALUE
+    je   lfp_open_err
+
+    mov  eax, fileHandle
+    mov  edx, OFFSET fileBuf
+    mov  ecx, FILE_BUF_SIZE + 1    ; +1 byte detects silent truncation
+    call ReadFromFile
+    pushfd                         ; preserve CF from ReadFromFile
+    mov  bytesRead, eax
+    mov  eax, fileHandle
+    call CloseFile                 ; always close open handle
+    popfd
+    jc   lfp_read_err
+
+    cmp  bytesRead, FILE_BUF_SIZE
+    ja   lfp_too_large
+
+    cmp  bytesRead, 0
+    je   lfp_empty_file
+
+    call ParseTrace                ; CF=0 on success, CF=1 on error
+    jc   lfp_done
+
+    mov  edx, OFFSET msgLoadedPre
+    call WriteString
+    mov  eax, traceCount
+    call WriteDec
+    mov  edx, OFFSET msgLoadedPost
+    call WriteString
+    call Crlf
+    clc
+    jmp  lfp_done
+
+lfp_open_err:
+    mov  edx, OFFSET msgOpenError
+    call WriteString
+    call Crlf
+    stc
+    jmp  lfp_done
+
+lfp_read_err:
+    mov  edx, OFFSET msgReadError
+    call WriteString
+    call Crlf
+    stc
+    jmp  lfp_done
+
+lfp_too_large:
+    mov  edx, OFFSET msgFileTooLarge
+    call WriteString
+    call Crlf
+    stc
+    jmp  lfp_done
+
+lfp_empty_file:
+    mov  edx, OFFSET msgEmptyFile
+    call WriteString
+    call Crlf
+    stc
+
+lfp_done:
+    ret
+LoadFileFromPath ENDP
+
 LoadTraceFile PROC USES eax ecx edx
     mov  traceCount, 0
 
@@ -347,76 +473,14 @@ LoadTraceFile PROC USES eax ecx edx
     mov  fileName[eax-1], 0
     inc  edx
 ltf_open:
-    call OpenInputFile
-    mov  fileHandle, eax
-    cmp  eax, INVALID_HANDLE_VALUE
-    je   ltf_open_err
-
-    mov  eax, fileHandle
-    mov  edx, OFFSET fileBuf
-    mov  ecx, FILE_BUF_SIZE + 1    ; +1 byte detects silent truncation
-    call ReadFromFile
-    pushfd                         ; preserve CF from ReadFromFile
-    mov  bytesRead, eax
-    mov  eax, fileHandle
-    call CloseFile                 ; always close open handle
-    popfd
-    jc   ltf_read_err
-
-    cmp  bytesRead, FILE_BUF_SIZE
-    ja   ltf_too_large
-
-    cmp  bytesRead, 0
-    je   ltf_empty_file
-
-    call ParseTrace                ; CF=0 on success, CF=1 on error
-    jc   ltf_done
-
-    mov  edx, OFFSET msgLoadedPre
-    call WriteString
-    mov  eax, traceCount
-    call WriteDec
-    mov  edx, OFFSET msgLoadedPost
-    call WriteString
-    call Crlf
-    clc
-    jmp  ltf_done
+    call LoadFileFromPath          ; returns CF=0 on success, CF=1 on error
+    ret
 
 ltf_empty_name:
     mov  edx, OFFSET msgEmptyName
     call WriteString
     call Crlf
     stc
-    jmp  ltf_done
-
-ltf_open_err:
-    mov  edx, OFFSET msgOpenError
-    call WriteString
-    call Crlf
-    stc
-    jmp  ltf_done
-
-ltf_read_err:
-    mov  edx, OFFSET msgReadError
-    call WriteString
-    call Crlf
-    stc
-    jmp  ltf_done
-
-ltf_too_large:
-    mov  edx, OFFSET msgFileTooLarge
-    call WriteString
-    call Crlf
-    stc
-    jmp  ltf_done
-
-ltf_empty_file:
-    mov  edx, OFFSET msgEmptyFile
-    call WriteString
-    call Crlf
-    stc
-
-ltf_done:
     ret
 LoadTraceFile ENDP
 
@@ -568,18 +632,24 @@ RunTrace PROC USES eax ecx edx esi
     ret
 
 rt_start:
+    cmp  quietMode, 1
+    je   rt_no_hdr
     mov  edx, OFFSET msgSimStart
     call WriteString
     call Crlf
+rt_no_hdr:
 
     mov  esi, OFFSET trace
 rt_loop:
     mov  eax, [esi]
     call ProcessAddress            ; preserves EAX for DisplayAccessResult
+    cmp  quietMode, 1
+    je   rt_next
     call DisplayAccessResult
     call DisplayCacheTable
     call WaitMsg                   ; pause so each hit/miss can be explained
     call Crlf
+rt_next:
     add  esi, TYPE DWORD
     loop rt_loop
 
@@ -630,6 +700,9 @@ DisplayMenu PROC USES eax edx
     call WriteString
     call Crlf
     mov  edx, OFFSET msgOpt6
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgOpt7
     call WriteString
     call Crlf
     mov  edx, OFFSET msgMenuLine
@@ -779,6 +852,186 @@ ds_print_ratio:
     ret
 DisplayStatistics ENDP
 
+RunSingleTest PROC USES eax ebx edx
+    ; Input: EAX = test number (1..8)
+    dec  eax
+    mov  ebx, eax
+
+    mov  edx, OFFSET msgTfRunHdr
+    call WriteString
+    mov  edx, tfPaths[ebx*4]
+    call WriteString
+    mov  edx, OFFSET msgTfRunEnd
+    call WriteString
+    call Crlf
+
+    mov  edx, OFFSET msgTfWhat
+    call WriteString
+    mov  edx, tfDescs[ebx*4]
+    call WriteString
+    call Crlf
+
+    mov  edx, OFFSET msgTfExpect
+    call WriteString
+    mov  edx, tfExps[ebx*4]
+    call WriteString
+    call Crlf
+
+    mov  edx, tfPaths[ebx*4]
+    call LoadFileFromPath          ; prints Loaded/Error; sets CF
+    jc   rst_done
+    call RunTrace
+
+rst_done:
+    call Crlf
+    ret
+RunSingleTest ENDP
+
+RunTestSuite PROC USES eax ebx ecx edx esi
+rts_loop:
+    call Clrscr
+    mov  edx, OFFSET msgTitleLine
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfTitle
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTitleLine
+    call WriteString
+    call Crlf
+
+    mov  edx, OFFSET msgCurSize
+    call WriteString
+    mov  eax, lineCount
+    call WriteDec
+    mov  edx, OFFSET msgCurSizeEnd
+    call WriteString
+    call Crlf
+
+    mov  edx, OFFSET msgMenuLine
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu1
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu2
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu3
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu4
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu5
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu6
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu7
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu8
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu9
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfMenu0
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgMenuLine
+    call WriteString
+    call Crlf
+    mov  edx, OFFSET msgTfChoice
+    call WriteString
+
+    mov  edx, OFFSET menuBuf
+    mov  ecx, SIZEOF menuBuf
+    call ReadString
+    cmp  eax, 0
+    je   rts_invalid
+
+    mov  esi, OFFSET menuBuf
+    mov  ecx, eax
+rts_skip_lead:
+    cmp  ecx, 0
+    je   rts_invalid
+    mov  bl, [esi]
+    cmp  bl, ' '
+    je   rts_lead_next
+    cmp  bl, 9                     ; tab
+    jne  rts_got_char
+rts_lead_next:
+    inc  esi
+    dec  ecx
+    jmp  rts_skip_lead
+
+rts_got_char:
+    mov  al, [esi]
+    cmp  al, '0'
+    jb   rts_invalid
+    cmp  al, '9'
+    ja   rts_invalid
+    inc  esi
+    dec  ecx
+
+rts_skip_trail:
+    cmp  ecx, 0
+    je   rts_dispatch
+    mov  bl, [esi]
+    cmp  bl, ' '
+    je   rts_trail_next
+    cmp  bl, 9
+    jne  rts_invalid               ; reject trailing chars like "1abc" or "12"
+rts_trail_next:
+    inc  esi
+    dec  ecx
+    jmp  rts_skip_trail
+
+rts_dispatch:
+    sub  al, '0'
+    movzx eax, al
+    cmp  eax, 0
+    je   rts_exit
+    cmp  eax, 9
+    je   rts_run_all
+
+    mov  quietMode, 0
+    call Crlf
+    call RunSingleTest
+    call WaitMsg
+    jmp  rts_loop
+
+rts_run_all:
+    mov  quietMode, 1
+    call Crlf
+    mov  eax, 1
+    mov  ecx, 8
+rts_all_loop:
+    call RunSingleTest
+    inc  eax
+    loop rts_all_loop
+    mov  quietMode, 0
+    mov  edx, OFFSET msgTfAllDone
+    call WriteString
+    call Crlf
+    call WaitMsg
+    jmp  rts_loop
+
+rts_invalid:
+    mov  edx, OFFSET msgTfBad
+    call WriteString
+    call Crlf
+    call WaitMsg
+    jmp  rts_loop
+
+rts_exit:
+    mov  quietMode, 0
+    ret
+RunTestSuite ENDP
+
 main PROC
 main_loop:
     call DisplayMenu
@@ -807,7 +1060,7 @@ main_got_char:
     mov  al, [esi]
     cmp  al, '1'
     jb   main_invalid
-    cmp  al, '6'
+    cmp  al, '7'
     ja   main_invalid
     inc  esi
     dec  ecx
@@ -840,6 +1093,8 @@ main_dispatch:
     cmp  eax, 5
     je   main_opt5
     cmp  eax, 6
+    je   main_opt6
+    cmp  eax, 7
     je   main_exit
     jmp  main_invalid
 
@@ -880,6 +1135,10 @@ main_opt5:
     call WriteString
     call Crlf
     call WaitMsg
+    jmp  main_loop
+
+main_opt6:
+    call RunTestSuite
     jmp  main_loop
 
 main_invalid:
